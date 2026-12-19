@@ -13,7 +13,9 @@ from typing import Any
 
 from pyeloverblik import Eloverblik
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 _LOGGER = logging.getLogger(__name__)
@@ -25,10 +27,17 @@ ELOVERBLIK_TIMEOUT = 30
 class TariffCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Fetches and caches Eloverblik tariffs."""
 
-    def __init__(self, hass: HomeAssistant, token: str, metering_point: str) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        config_entry: ConfigEntry,
+        token: str,
+        metering_point: str,
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name="Eloverblik tariffs",
             update_interval=TARIFF_UPDATE_INTERVAL,
         )
@@ -46,4 +55,20 @@ class TariffCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except TimeoutError as err:
             raise UpdateFailed("Timed out fetching Eloverblik tariffs") from err
         except Exception as err:
+            if _is_auth_error(err):
+                # Expired or revoked token: Home Assistant shows a
+                # "Re-authenticate" prompt that runs the reauth flow.
+                raise ConfigEntryAuthFailed(
+                    "Eloverblik rejected the token (it may have expired)"
+                ) from err
             raise UpdateFailed(f"Error fetching Eloverblik tariffs: {err}") from err
+
+
+def _is_auth_error(err: Exception) -> bool:
+    """Return True if the error is an HTTP 401/403 from Eloverblik."""
+    response = getattr(err, "response", None)
+    status = getattr(response, "status_code", None)
+    if status in (401, 403):
+        return True
+    text = str(err)
+    return "401" in text and "Unauthorized" in text

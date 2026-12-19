@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Mapping
 from typing import Any, Dict, Optional
 from pyeloverblik import Eloverblik
 
@@ -52,7 +53,7 @@ async def async_validate_sensor(sensor: str, hass: HomeAssistant) -> None:
 async def validate_eloverblik(hass: HomeAssistant, token: str, metering_point: str) -> None:
     """Try to log in and get the metering point at https://api.eloverblik.dk/CustomerApi/
     Raises ValueError if it can't (typically meaning either token or metering point is wrong)."""
-    _LOGGER.debug("Validating Eloverblik with token: %s, metering_point: %s", token, metering_point)
+    _LOGGER.debug("Validating Eloverblik for metering point %s", metering_point)
 
     def validate():
         """Blocking function for validation."""
@@ -108,7 +109,7 @@ class ElectricityPriceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         _LOGGER.debug("Starting async_step_eloverblik")
         errors: Dict[str, str] = {}
         if user_input:
-            _LOGGER.debug("User input for eloverblik: %s", user_input)
+            _LOGGER.debug("Validating Eloverblik input")
             try:
                 await validate_eloverblik(
                     self.hass,
@@ -123,4 +124,70 @@ class ElectricityPriceConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="eloverblik", data_schema=ELOVERBLIK_SCHEMA, errors=errors
+        )
+
+    async def async_step_reconfigure(self, user_input: Optional[Dict[str, Any]] = None):
+        """Replace the Eloverblik token and/or metering point of an existing entry.
+
+        Eloverblik refresh tokens expire after at most one year, so the token
+        has to be replaced regularly without removing the integration.
+        """
+        entry = self._get_reconfigure_entry()
+        errors: Dict[str, str] = {}
+        if user_input:
+            try:
+                await validate_eloverblik(
+                    self.hass,
+                    user_input[CONF_ELOVERBLIK_TOKEN],
+                    user_input[CONF_METERING_POINT],
+                )
+            except Exception:  # noqa: BLE001 - any failure means the credentials did not work
+                errors["base"] = "invalid_eloverblik"
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={
+                        CONF_ELOVERBLIK_TOKEN: user_input[CONF_ELOVERBLIK_TOKEN],
+                        CONF_METERING_POINT: user_input[CONF_METERING_POINT],
+                    },
+                )
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_ELOVERBLIK_TOKEN): str,
+                vol.Required(
+                    CONF_METERING_POINT,
+                    default=entry.data.get(CONF_METERING_POINT, ""),
+                ): str,
+            }
+        )
+        return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]):
+        """Start re-authentication when Eloverblik rejects the token."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: Optional[Dict[str, Any]] = None):
+        """Ask for a new Eloverblik token."""
+        entry = self._get_reauth_entry()
+        errors: Dict[str, str] = {}
+        if user_input:
+            try:
+                await validate_eloverblik(
+                    self.hass,
+                    user_input[CONF_ELOVERBLIK_TOKEN],
+                    entry.data[CONF_METERING_POINT],
+                )
+            except Exception:  # noqa: BLE001 - any failure means the token did not work
+                errors["base"] = "invalid_eloverblik"
+            if not errors:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={CONF_ELOVERBLIK_TOKEN: user_input[CONF_ELOVERBLIK_TOKEN]},
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({vol.Required(CONF_ELOVERBLIK_TOKEN): str}),
+            errors=errors,
         )
