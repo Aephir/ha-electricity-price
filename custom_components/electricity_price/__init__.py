@@ -20,6 +20,7 @@ async def async_setup_entry(
 
     coordinator = TariffCoordinator(
         hass,
+        entry,
         entry.data.get(CONF_ELOVERBLIK_TOKEN),
         entry.data.get(CONF_METERING_POINT),
     )

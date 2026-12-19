@@ -37,3 +37,9 @@ Insert the entity_id of the Nordpool sensor, e.g., `sensor.nordpool_kwh_dk2_dkk_
 
 Here you need to enter the API key generated at https://eloverblik.dk/ and your metering point, which can also be found there.
 
+
+## RENEWING THE ELOVERBLIK TOKEN
+
+Eloverblik tokens expire after at most one year. When that happens, Home Assistant shows a "Re-authenticate" notice for Electricity Price under Settings → Devices & services. Create a new token at https://eloverblik.dk/ (Datadeling → API token), click Re-authenticate and paste it in.
+
+To replace the token (or the metering point) before it expires, open Settings → Devices & services → Electricity Price → ⋮ → Reconfigure.

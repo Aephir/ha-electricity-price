@@ -1,0 +1,46 @@
+{
+  "config": {
+    "error": {
+      "invalid_eloverblik": "Invalid token or metering point",
+      "invalid_price_sensor": "Invalid price sensor entity ID",
+      "sensor_not_found": "Price sensor not found"
+    },
+    "step": {
+      "user": {
+        "data": {
+          "price_sensor": "Price sensor entity ID"
+        },
+        "description": "Enter the price sensor",
+        "title": "Price sensor"
+      },
+      "eloverblik": {
+        "data": {
+          "eloverblik_token": "Eloverblik token",
+          "metering_point": "Metering point number"
+        },
+        "description": "Enter a token and metering point from eloverblik",
+        "title": "Eloverblik details"
+      },
+      "reconfigure": {
+        "data": {
+          "eloverblik_token": "Eloverblik token",
+          "metering_point": "Metering point number"
+        },
+        "description": "Enter a new token from eloverblik.dk (Datadeling → API token). Tokens expire after at most one year.",
+        "title": "Update Eloverblik details"
+      },
+      "reauth_confirm": {
+        "data": {
+          "eloverblik_token": "Eloverblik token"
+        },
+        "description": "Eloverblik rejected the token, most likely because it has expired. Create a new token at eloverblik.dk (Datadeling → API token) and enter it here.",
+        "title": "Eloverblik token expired"
+      }
+    },
+    "abort": {
+      "already_configured": "Device is already configured",
+      "reconfigure_successful": "Eloverblik details updated",
+      "reauth_successful": "Eloverblik token updated"
+    }
+  }
+}
